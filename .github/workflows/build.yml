@@ -1,0 +1,18 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          APP=Payload/ViProx.app
+          mkdir -p $APP
+          xcrun -sdk iphoneos swiftc -parse-as-library -target arm64-apple-ios15.0 App.swift -o $APP/ViProx
+          cp Info.plist index.html $APP/
+          zip -r ViProx.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ViProx-ipa
+          path: ViProx.ipa
