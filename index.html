@@ -1,0 +1,63 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Ví PROX</title>
+<meta name="claude:search" content="Sổ thu chi và ngân sách hằng tháng bằng tiền đồng. Ghi khoản thu chi, đặt ngân sách, xem chi theo danh mục. Ứng dụng quản lý chi tiêu cá nhân.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#eef5f1;--card:#fff;--ink:#10302a;--mute:#668079;--main:#0f5c4c;--in:#178a55;--out:#d2553d}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1a17;--card:#152925;--ink:#e6f4ee;--mute:#8fa9a1;--in:#4fd08f;--out:#ff8a70}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1a17;--card:#152925;--ink:#e6f4ee;--mute:#8fa9a1;--in:#4fd08f;--out:#ff8a70}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px -apple-system,system-ui,sans-serif;max-width:480px;margin:auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px)}
+section{background:var(--card);border-radius:18px;padding:16px;margin-top:12px}
+#top{background:var(--main);color:#fff;border-radius:26px}
+#top b{display:block;font-size:36px;margin:4px 0 12px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.bar{height:9px;background:#8884;border-radius:9px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#f2c14e}
+input,select,button{font:inherit;color:inherit;border:1px solid #8886;background:var(--card);border-radius:12px;padding:10px;width:100%;min-width:0}
+input,select{margin-top:8px}
+button{background:var(--main);color:#fff;border:0;font-weight:600}
+.row button{width:auto}#donut{width:130px;height:130px;border-radius:50%;flex:none}
+small{color:var(--mute)}#top small{color:#cfe8df}
+li{list-style:none;padding:10px 0;border-bottom:1px solid #8883}
+#list button{background:none;color:var(--mute);padding:4px 8px}
+</style></head><body>
+<div class="row"><button id="prev">‹</button><h3 id="month"></h3><button id="next">›</button></div>
+<section id="top"><small>Số dư trong tháng</small><b id="bal"></b><div class="row"><span id="inc"></span><span id="exp"></span></div></section>
+<section><div class="row"><span>Ngân sách tháng</span><small id="left"></small></div><div class="bar"><i id="bbar"></i></div><input id="budget" inputmode="numeric" placeholder="Nhập ngân sách (đ)"></section>
+<section><select id="type"><option value="out">Khoản chi</option><option value="in">Khoản thu</option></select>
+<input id="amt" inputmode="numeric" placeholder="Số tiền (đ)"><select id="cat"></select><input id="date" type="date"><input id="note" placeholder="Ghi chú"><button id="add" style="margin-top:10px">Lưu khoản này</button><small id="msg"></small></section>
+<section class="row"><div id="donut"></div><div id="legend" style="flex:1"></div></section>
+<section><ul id="list" style="padding:0"></ul></section>
+<script>
+const $=i=>document.getElementById(i),CATS={out:['Ăn uống','Đi lại','Nhà cửa','Mua sắm','Giải trí','Khác'],in:['Lương','Bán hàng','Khác']},COL=['#e76f51','#f2a93b','#2a9d8f','#4c78c8','#9b5de5','#8d99ae'];
+let d={tx:[],budget:{}};try{d=JSON.parse(localStorage.getItem('vi'))||d}catch(e){}
+const save=()=>{try{localStorage.setItem('vi',JSON.stringify(d))}catch(e){$('msg').textContent='Không lưu được trên máy này'}};
+const money=n=>n.toLocaleString('vi-VN')+' đ',num=s=>Number(s.replace(/\D/g,''));
+const now=new Date(),iso=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let m=iso.slice(0,7);$('date').value=iso;
+function cats(){$('cat').replaceChildren(...CATS[$('type').value].map(c=>new Option(c)))}
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+function draw(){
+ const tx=d.tx.filter(t=>t.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date));
+ const sum=k=>tx.filter(t=>t.type===k).reduce((s,t)=>s+t.amt,0),I=sum('in'),O=sum('out'),B=d.budget[m]||0;
+ $('month').textContent='Tháng '+m.slice(5)+'/'+m.slice(0,4);$('bal').textContent=money(I-O);$('inc').textContent='Thu '+money(I);$('exp').textContent='Chi '+money(O);
+ $('budget').value=B?B.toLocaleString('vi-VN'):'';
+ $('left').textContent=!B?'Chưa đặt':O>B?'Vượt '+money(O-B):'Còn '+money(B-O);
+ $('bbar').style.width=B?Math.min(100,O/B*100)+'%':0;$('bbar').style.background=O>B?'var(--out)':'#f2c14e';
+ let at=0;const stops=[],leg=[];
+ CATS.out.forEach((c,i)=>{const v=tx.filter(t=>t.type==='out'&&t.cat===c).reduce((s,t)=>s+t.amt,0);if(!v)return;const p=v/O*100;stops.push(`${COL[i]} ${at}% ${at+=p}%`);const r=el('div','● '+c+' '+Math.round(p)+'%');r.style.color=COL[i];leg.push(r)});
+ $('donut').style.background=stops.length?`radial-gradient(var(--card) 52%,transparent 53%),conic-gradient(${stops})`:'#8883';
+ $('legend').replaceChildren(...(leg.length?leg:[el('small','Chưa có khoản chi')]));
+ $('list').replaceChildren(...(tx.length?tx.map(t=>{
+  const li=el('li',''),info=el('div',''),amt=el('b',(t.type==='in'?'+':'-')+money(t.amt)),x=el('button','✕');li.className='row';
+  info.style.flex=1;info.append(el('div',t.note||t.cat),el('small',t.cat+', '+t.date.split('-').reverse().join('/')));
+  amt.style.color=t.type==='in'?'var(--in)':'var(--out)';
+  x.onclick=()=>{if(x.textContent==='✕'){x.textContent='Xóa?';return}d.tx=d.tx.filter(y=>y!==t);save();draw()};
+  li.append(info,amt,x);return li}):[el('small','Thêm khoản đầu tiên ở khung phía trên')]));
+}
+function shift(k){const[y,mo]=m.split('-').map(Number),n=new Date(Date.UTC(y,mo-1+k));m=n.toISOString().slice(0,7);draw()}
+$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('type').onchange=cats;
+$('budget').onchange=e=>{d.budget[m]=num(e.target.value);save();draw()};
+$('add').onclick=()=>{const amt=num($('amt').value),date=$('date').value;if(!amt||!date){$('msg').textContent='Nhập số tiền và ngày';return}
+ d.tx.push({type:$('type').value,amt,cat:$('cat').value,date,note:$('note').value.trim()});m=date.slice(0,7);$('msg').textContent='';$('amt').value=$('note').value='';save();draw()};
+cats();draw();
+</script></body></html>
